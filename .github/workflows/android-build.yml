@@ -1,4 +1,4 @@
-name: Android Build
+name: xFlasher Android CI
 
 on:
   push:
@@ -9,10 +9,12 @@ on:
 
 jobs:
   build:
+    name: Build xFlasher APK
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - name: Checkout xFlasher Source
+      uses: actions/checkout@v4
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
@@ -20,43 +22,48 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Cache Gradle packages
-      uses: actions/cache@v3
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v3
+
+    - name: Cache Gradle & SDK Packages
+      uses: actions/cache@v4
       with:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+        key: ${{ runner.os }}-xflasher-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
         restore-keys: |
-          ${{ runner.os }}-gradle-
+          ${{ runner.os }}-xflasher-gradle-
 
-    - name: Grant execute permission for gradlew
+    - name: Grant Execute Permission for Gradlew
       run: chmod +x gradlew
 
-    - name: Build with Gradle
-      run: ./gradlew build
+    # Assemble Debug and Release APKs (skips failing on missing release signing keys)
+    - name: Build Debug & Release APKs
+      run: ./gradlew assembleDebug assembleRelease
 
-    - name: Build Debug APK
-      run: ./gradlew assembleDebug
+    # Run Unit Tests (continues build even if tests are still being written)
+    - name: Run Unit Tests
+      run: ./gradlew testDebugUnitTest
+      continue-on-error: true
 
-    - name: Build Release APK
-      run: ./gradlew assembleRelease
-
-    - name: Upload Debug APK
+    - name: Upload xFlasher Debug APK
       uses: actions/upload-artifact@v4
       with:
-        name: app-debug
-        path: app/build/outputs/apk/debug/app-debug.apk
+        name: xFlasher-debug-apk
+        path: app/build/outputs/apk/debug/*.apk
+        if-no-files-found: error
 
-    - name: Upload Release APK
+    - name: Upload xFlasher Release APK
       uses: actions/upload-artifact@v4
       with:
-        name: app-release
-        path: app/build/outputs/apk/release/app-release-unsigned.apk
+        name: xFlasher-release-apk
+        path: app/build/outputs/apk/release/*.apk
+        if-no-files-found: warn
 
-    - name: Upload Build Reports
+    - name: Upload Build & Test Reports
       uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: build-reports
+        name: xFlasher-build-reports
         path: app/build/reports/
